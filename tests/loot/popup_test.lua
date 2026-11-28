@@ -217,6 +217,10 @@ local function check_skinned(where)
 		eq(holder:GetScale(), 1 / 0.75, label .. ': the card is in the window\'s own pixels')
 		eq(slot:GetScale(), 1 / 0.75, label .. ': so is the slot')
 		eq(holder:GetPoint(1) and select(2, holder:GetPoint(1)), row.Item, label .. ': the card starts right of the icon')
+		eq(holder:GetNumPoints(), 2, label .. ': and is not anchored to the row\'s right edge')
+		local inset = st:ThemeInset('theme', 'solid', 'panel')
+		eq(holder:GetWidth(), st:FloorToPixel((294 / 0.75 - 12 - 42) * 0.75 - 7 - inset, holder),
+			label .. ': its width a whole number of pixels, its border inside the row')
 		eq(select(2, row.Text:GetPoint(1)), holder, label .. ': the name runs across the card')
 		eq(select(2, row.Item:GetHitRectInsets()), -(294 / 0.75 - 12 - 42), label .. ': the icon\'s click area covers the card')
 		local trim = profile.misc.icon_trim
