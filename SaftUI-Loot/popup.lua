@@ -280,6 +280,11 @@ local function ScaledFont()
 end
 LT.PopupFont = function() return scaledFont end -- for tests and /run probes
 
+-- A row's width in the scaled rows' units: the scroll box's, less its paddings.
+local function RowUnits()
+	return (WINDOW_WIDTH - ROW_PAD) / ROW_SCALE - 2 * ROW_PAD
+end
+
 ------------------------------------------------------------------ the window
 
 -- The number of rows the window holds now (the scroll box's data provider, a
@@ -299,22 +304,28 @@ local function Layout(frame, active)
 	local box = frame.ScrollBox
 	if not box or not box.SetScale then return end
 	if not active and not boxes[box] then return end
-	-- A closed window is sized by its next open's Resize, and Edit Mode gives
-	-- the window its own height (UpdateShownState): neither is laid out here.
-	if active and (not frame:IsShown() or frame.isInEditMode) then return end
+	if active then
+		-- The scroll box is scaled first, whatever else waits: the rows are
+		-- styled (their cards drawn, in whole pixels of the window's) from the
+		-- scroll box's Update, which runs before Resize on an open.
+		if not boxes[box] then boxes[box] = { scale = box:GetScale(), points = ReadPoints(box) } end
+		box:SetScale(ROW_SCALE)
+		box:ClearAllPoints()
+		box:SetPoint('TOPLEFT', frame, 'TOPLEFT', BOX_LEFT / ROW_SCALE, BOX_TOP / ROW_SCALE)
+		box:SetPoint('BOTTOM', frame, 'BOTTOM', 0, BOX_BOTTOM / ROW_SCALE)
+		box:SetWidth((WINDOW_WIDTH - ROW_PAD) / ROW_SCALE)
+		-- A closed window is sized by its next open's Resize, and Edit Mode gives
+		-- the window its own height (UpdateShownState): neither is sized here.
+		if not frame:IsShown() or frame.isInEditMode then return end
+	end
 	local count = RowCount(frame)
 	local rows = math.max(count * ROW_EXTENT + math.max(count - 1, 0) * ROW_SPACING, ROW_EXTENT)
 	local maxHeight = type(frame.panelMaxHeight) == 'number' and frame.panelMaxHeight or 290
 	local panelWidth = type(frame.panelWidth) == 'number' and frame.panelWidth or 220
 	local scale, width, height
 	if active then
-		if not boxes[box] then boxes[box] = { scale = box:GetScale(), points = ReadPoints(box) } end
 		scale, width = ROW_SCALE, WINDOW_WIDTH
 		height = (rows + 2 * ROW_PAD) * scale + CHROME - 2 * ROW_PAD
-		box:SetScale(scale)
-		box:ClearAllPoints()
-		box:SetPoint('TOPLEFT', frame, 'TOPLEFT', BOX_LEFT / scale, BOX_TOP / scale)
-		box:SetPoint('BOTTOM', frame, 'BOTTOM', 0, BOX_BOTTOM / scale)
 	else
 		local saved = boxes[box]
 		boxes[box] = nil
@@ -451,12 +462,15 @@ local function StyleCard(element, active)
 		-- (its border inside the row), as tall as the icon, as a roll bar's
 		-- does. Scaled back up from the rows' scale, so its offsets and border
 		-- are in the window's own pixels.
+		-- Its width is set, not anchored to the row's right edge, and is a whole
+		-- number of pixels: the scaled row's edges fall on half pixels, and a
+		-- card whose two sides rounded different ways lost its right border.
 		local inset = st:ThemeInset(theme, background, 'panel')
 		holder:SetScale(1 / ROW_SCALE)
 		holder:ClearAllPoints()
 		holder:SetPoint('TOPLEFT', element.Item, 'TOPRIGHT', ICON_GAP, 0)
 		holder:SetPoint('BOTTOMLEFT', element.Item, 'BOTTOMRIGHT', ICON_GAP, 0)
-		holder:SetPoint('RIGHT', element, 'RIGHT', -inset, 0)
+		holder:SetWidth(st:FloorToPixel((RowUnits() - ICON_RIGHT) * ROW_SCALE - ICON_GAP - inset, holder))
 		-- One level under the row, so its own texts and the icon lie over the
 		-- card; the card's backdrop is made one under that, and under the slot's.
 		SetLevel(holder, element, -1)
@@ -562,8 +576,7 @@ local function PlaceHit(element, active)
 	if not item.SetHitRectInsets then return end
 	if active then
 		if not hits[item] then hits[item] = { item:GetHitRectInsets() } end
-		local row = (WINDOW_WIDTH - ROW_PAD) / ROW_SCALE - 2 * ROW_PAD
-		item:SetHitRectInsets(0, -(row - ICON_RIGHT), 0, 0)
+		item:SetHitRectInsets(0, -(RowUnits() - ICON_RIGHT), 0, 0)
 	elseif hits[item] then
 		item:SetHitRectInsets(unpack(hits[item]))
 		hits[item] = nil
