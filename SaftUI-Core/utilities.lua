@@ -165,13 +165,17 @@ function st.normalizeRGB(r, g, b)
 end
 
 
--- The dialog's edit box is Blizzard's StaticPopupN edit box, so nothing here
+-- The copy dialog's edit box is Blizzard's StaticPopupN edit box, so nothing here
 -- SetScripts on it or writes onto it: Blizzard calls the dialog's own
--- EditBoxOnTextChanged / EditBoxOnEscapePressed (editBox, data), where data is
--- the link passed to StaticPopup_Show. Blizzard passes no userInput flag.
-local function EscapedLink(link)
-	return gsub(link, "\124", "\\124")
-end
+-- EditBoxOnTextChanged / EditBoxOnEscapePressed / EditBoxOnEnterPressed
+-- (editBox, data), where data is the table passed to StaticPopup_Show
+-- ({ text = ... }). Blizzard passes no userInput flag.
+--
+-- Addons can't write the clipboard, so this is the way to copy: a read-only
+-- edit box with its text selected, for Ctrl+C. maxLetters = 0 and editBoxWidth
+-- are set here on purpose: Blizzard's GameDialog SetupEditBox only calls
+-- SetMaxLetters when the dialog has a maxLetters, so without one the box keeps
+-- the last dialog's limit (24 after a rename popup) and cuts long text.
 
 -- GetEditBox on current clients, the named child before.
 local function EditBoxOf(dialog)
@@ -179,36 +183,51 @@ local function EditBoxOf(dialog)
 	return _G[dialog:GetName() .. 'EditBox']
 end
 
-StaticPopupDialogs["EXTRACT_LINK_DIALOG"] = {
-	text = "Copy link",
-	button1 = "Close",
+StaticPopupDialogs["SAFTUI_COPY_DIALOG"] = {
+	text = '%s|n|cff999999Press Ctrl+C to copy.|r',
+	button1 = CLOSE or 'Close',
 	timeout = 0,
 	whileDead = true,
 	hasEditBox = true,
-	hasWideEditBox = true,
+	editBoxWidth = 350,
+	maxLetters = 0,
 	hideOnEscape = true,
 	preferredIndex = 3,  -- avoid some UI taint, see http://www.wowace.com/announcements/how-to-avoid-some-ui-taint/
-	OnShow = function(self, link)
+	OnShow = function(self, data)
 		local editBox = EditBoxOf(self)
-		editBox:SetText(EscapedLink(link))
+		editBox:SetText(data.text)
 		editBox:HighlightText()
+		editBox:SetFocus()
 	end,
-	-- Typing can't change the text: put the link back.
-	EditBoxOnTextChanged = function(editBox, link)
-		local escapedLink = EscapedLink(link)
-		if editBox:GetText() ~= escapedLink then
-			editBox:SetText(escapedLink)
+	-- Typing can't change the text: put it back.
+	EditBoxOnTextChanged = function(editBox, data)
+		if editBox:GetText() ~= data.text then
+			editBox:SetText(data.text)
+			editBox:HighlightText()
 		end
 	end,
-	EditBoxOnEscapePressed = function(editBox, link)
-		StaticPopup_Hide("EXTRACT_LINK_DIALOG")
+	EditBoxOnEscapePressed = function(editBox, data)
+		StaticPopup_Hide("SAFTUI_COPY_DIALOG")
+	end,
+	EditBoxOnEnterPressed = function(editBox, data)
+		StaticPopup_Hide("SAFTUI_COPY_DIALOG")
 	end,
 }
+
+-- Shows the copy dialog: `title` over a read-only box holding `text`.
+function st:ShowCopyDialog(title, text)
+	if type(text) ~= 'string' or text == '' then return end
+	StaticPopup_Show("SAFTUI_COPY_DIALOG", title, nil, { text = text })
+end
+
+local function EscapedLink(link)
+	return gsub(link, "\124", "\\124")
+end
 
  --extract chat link to dialog box for easy copying
 SLASH_EXTRACT_LINK1 = '/link'
 SlashCmdList['EXTRACT_LINK'] = function(link, editbox)
-	StaticPopup_Show("EXTRACT_LINK_DIALOG", nil, nil, link)
+	st:ShowCopyDialog('Copy link', EscapedLink(link))
 end
 
 SLASH_PRINT_ITEM1 = '/item'

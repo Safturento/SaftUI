@@ -4596,6 +4596,8 @@ Build it after the Themes branch merges, since Themes also edits `roll.lua`, dra
 
 **Resolved 2026-11-09:** EXTRACT_LINK_DIALOG uses Blizzard's EditBoxOnTextChanged / EditBoxOnEscapePressed dialog keys and GetEditBox(); no SetScript. Both clients' handler signatures were checked. tests/core/link_dialog_test.lua.
 
+2026-11-30: moved onto st:ShowCopyDialog, which also sets maxLetters (the box kept the last dialog's limit).
+
 ### 2026-11-07 — Tooltip skin writes .backdrop onto Blizzard's tooltips
 
 **What:** `SaftUI-Misc/tooltip.lua` skins Blizzard's tooltips with `st:SetBackdrop(GameTooltip, ...)` (also `ItemRefTooltip`, the shopping tooltips, `GameTooltipStatusBar`, `DropDownList1/2`), which writes a `.backdrop` field onto each Blizzard frame. That breaks rule 1 in `.agents/taint.md`. `GameTooltip_OnTooltipSetUnit` then reads `tooltip.backdrop` back to color the border.
