@@ -159,3 +159,14 @@ test("without ChatFrameUtil the old global is used", function()
 	check(ok, tostring(err))
 	check(type(got.CHAT_MSG_SAY) == 'function', 'registered')
 end)
+
+test("short TLDs that are also words need a path; quotes and brackets stay outside", function()
+	for _, s in ipairs({ 'see you.me', 'Thanks.Me', 'name.de', '1.5.co', 'go.be' }) do
+		eq(CHT.Linkify(s), s, s)
+	end
+	eq(CHT.Linkify('watch youtu.be/abc'), 'watch ' .. link('youtu.be/abc'))
+	eq(CHT.Linkify('"https://x.com/a"'), '"' .. link('https://x.com/a') .. '"')
+	eq(CHT.Linkify('<https://x.com/a>'), '<' .. link('https://x.com/a') .. '>')
+	eq(CHT.Linkify('"www.x.com"'), '"' .. link('www.x.com') .. '"')
+	eq(CHT.Linkify('a|nwww.x.com'), 'a|n' .. link('www.x.com'))
+end)

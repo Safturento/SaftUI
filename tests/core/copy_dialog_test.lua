@@ -117,3 +117,11 @@ end)
 test('st.icons.copy is registered', function()
 	check(st.icons.copy and st.icons.copy:find('lucide-copy.tga', 1, true), 'st.icons.copy')
 end)
+
+test('after OnHide, the cleared box is not filled again (the next dialog would find the text)', function()
+	local popup, box = make_dialog()
+	def.OnShow(popup, popup.data)
+	def.OnHide(popup, popup.data)
+	box:SetText('') -- Blizzard's ClearText, after OnHide
+	eq(box:GetText(), '', 'left empty')
+end)

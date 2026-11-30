@@ -199,8 +199,14 @@ StaticPopupDialogs["SAFTUI_COPY_DIALOG"] = {
 		editBox:HighlightText()
 		editBox:SetFocus()
 	end,
+	-- Blizzard clears the box after OnHide while the frame is still this dialog's:
+	-- mark it closed so the text isn't put back for the next dialog to find.
+	OnHide = function(self, data)
+		if data then data.closed = true end
+	end,
 	-- Typing can't change the text: put it back.
 	EditBoxOnTextChanged = function(editBox, data)
+		if not data or data.closed then return end
 		if editBox:GetText() ~= data.text then
 			editBox:SetText(data.text)
 			editBox:HighlightText()

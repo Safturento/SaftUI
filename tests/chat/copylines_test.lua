@@ -150,3 +150,43 @@ test('with the toggle off the button hides', function()
 	check(not button:IsShown(), 'hidden')
 	CHT.config.copy.lines = true
 end)
+
+test('PlainText drops Battle.net name codes and turns |n into a space', function()
+	eq(CHT.PlainText('|HBNplayer:|Kq1|k:1|h[|Kq1|k]|h: hi'), '[]: hi', 'BN name code gone')
+	eq(CHT.PlainText('a|nb'), 'a b', 'newline')
+end)
+
+test('a hidden line (Blizzard hides a line with no message, its old text kept) gets no button', function()
+	local l = w1.visibleLines[1]
+	l:Hide()
+	hover(200, 105)
+	check(not button:IsShown(), 'hidden line')
+	l:Show()
+	hover(200, 105)
+	check(button:IsShown(), 'shown again')
+	hover(10, 10)
+end)
+
+test('a window over the chat under the mouse hides the button', function()
+	local cover = CreateFrame('Frame', nil, UIParent)
+	local had = GetMouseFoci
+	GetMouseFoci = function() return { cover } end
+	hover(200, 105)
+	check(not button:IsShown(), 'covered')
+	GetMouseFoci = function() return { w1 } end
+	hover(200, 105)
+	check(button:IsShown(), 'the chat itself')
+	GetMouseFoci = had
+	hover(10, 10)
+end)
+
+test('secret line positions are skipped, not compared', function()
+	local restore = S.install()
+	local secret = S.secret()
+	local l = w1.visibleLines[1]
+	rawset(l, 'GetTop', function() return secret end)
+	hover(200, 105)
+	check(not button:IsShown(), 'no button, no error')
+	rawset(l, 'GetTop', nil)
+	restore()
+end)

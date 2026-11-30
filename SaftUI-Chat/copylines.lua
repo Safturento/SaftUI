@@ -2,7 +2,8 @@
 -- copy dialog with that line as plain text. Nothing is written to Blizzard's chat
 -- frames or their font strings (.agents/taint.md): the driver only reads
 -- `visibleLines` (the ScrollingMessageFrame's font strings; both clients), their
--- rects, text and alpha.
+-- rects, text, alpha and whether they're shown. On retail a line holding a secret
+-- message can have secret text, sizes and positions, so every read is guarded.
 local st = SaftUI
 local CHT = st:GetModule('Chat')
 
@@ -10,9 +11,15 @@ local ICON_SIZE = 12
 local GAP = 2 -- between the icon and the line
 local GUTTER = ICON_SIZE + 4 -- the strip left of a line where the icon sits
 local THROTTLE = 0.05
-local REST_ALPHA = 0.6
 
-local issecretvalue = issecretvalue or function() return false end
+-- Its rest: Text > Normal, dimmed, so it doesn't pull the eye off the chat.
+local function GlyphRest()
+	local n = st:Color('text', 'normal')
+	return n.r * 0.6, n.g * 0.6, n.b * 0.6
+end
+
+-- The global, read at each call (Core's shim on clients without it).
+local function issecretvalue(v) return _G.issecretvalue ~= nil and _G.issecretvalue(v) end
 
 -- A line's text without its markup: colors, textures, atlases and hyperlinks
 -- (down to the shown text), `||` as `|`. nil for nil, a non-string and a secret.
@@ -25,17 +32,29 @@ function CHT.PlainText(text)
 	text = text:gsub('|T.-|t', '')
 	text = text:gsub('|A.-|a', '')
 	text = text:gsub('|H.-|h(.-)|h', '%1')
+	text = text:gsub('|K.-|k', '') -- a Battle.net name's code (its name isn't readable)
+	text = text:gsub('|n', ' ')
 	text = text:gsub('\1', '|')
 	return (text:gsub('^%s+', ''):gsub('%s+$', ''))
 end
 
--- The index of the first line holding (x, y), the strip `gutter` left of it
--- included; nil for none. A line with no rect (not laid out yet) is skipped.
+-- A region's left, right, top and bottom, or nil when it has no rect yet or any
+-- edge is a secret value.
+local function Rect(region)
+	local left, right, top, bottom = region:GetLeft(), region:GetRight(), region:GetTop(), region:GetBottom()
+	if not (left and right and top and bottom) then return end
+	if issecretvalue(left) or issecretvalue(right) or issecretvalue(top) or issecretvalue(bottom) then return end
+	return left, right, top, bottom
+end
+
+-- The index of the first shown line holding (x, y), the strip `gutter` left of it
+-- included; nil for none. A hidden line (Blizzard hides a line with no message but
+-- leaves its old text on it) or one with no readable rect is skipped.
 function CHT.LineAt(lines, x, y, gutter)
 	for i, line in ipairs(lines) do
-		local left, right, top, bottom = line:GetLeft(), line:GetRight(), line:GetTop(), line:GetBottom()
-		if left and right and top and bottom
-			and top >= y and y >= bottom and left - gutter <= x and x <= right then
+		local left, right, top, bottom
+		if not line.IsShown or line:IsShown() then left, right, top, bottom = Rect(line) end
+		if left and top >= y and y >= bottom and left - gutter <= x and x <= right then
 			return i
 		end
 	end
@@ -43,15 +62,11 @@ end
 
 -- The line to give an icon: shown text that isn't faded out and isn't secret.
 local function Usable(line)
-	if not line then return false end
+	if not line or (line.IsShown and not line:IsShown()) then return false end
 	local text = line:GetText()
 	if type(text) ~= 'string' or issecretvalue(text) or text == '' then return false end
-	return line:GetAlpha() ~= 0
-end
-
-local function Tint(button)
-	local r, g, b = st:Color('text', 'normal'):GetRGB()
-	button.icon:SetVertexColor(r, g, b)
+	local alpha = line:GetAlpha()
+	return not issecretvalue(alpha) and alpha ~= 0
 end
 
 function CHT:EnableCopyLines()
@@ -63,13 +78,20 @@ function CHT:EnableCopyLines()
 	button.icon = button:CreateTexture(nil, 'OVERLAY')
 	button.icon:SetAllPoints()
 	if st.icons.copy then button.icon:SetTexture(st.icons.copy) end
-	Tint(button)
-	button.icon:SetAlpha(REST_ALPHA)
+	-- The kit's glyph states: dim at rest, lit under hover and pushed.
+	st:AddStates(button, 'glyph', { glyph = button.icon, glyphRest = GlyphRest })
 	button:Hide()
-	button:SetScript('OnEnter', function(self) self.icon:SetAlpha(1) end)
-	button:SetScript('OnLeave', function(self) self.icon:SetAlpha(REST_ALPHA) end)
-	button:SetScript('OnShow', function(self) Tint(self) end)
-	button:SetScript('OnHide', function(self) self.icon:SetAlpha(REST_ALPHA) end)
+	button:SetScript('OnEnter', function(self)
+		if not GameTooltip or GameTooltip:IsForbidden() then return end
+		GameTooltip:SetOwner(self, 'ANCHOR_TOP')
+		GameTooltip:SetText('Copy message')
+		GameTooltip:Show()
+	end)
+	local function Away(self)
+		if GameTooltip and not GameTooltip:IsForbidden() and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+	end
+	button:SetScript('OnLeave', Away)
+	button:SetScript('OnHide', Away)
 	self.copyButton = button
 
 	-- The line the button is on, read again at click time (a line's text changes as
@@ -81,17 +103,30 @@ function CHT:EnableCopyLines()
 		if text and text ~= '' then st:ShowCopyDialog('Copy message', text) end
 	end)
 
+	-- Whether another window is over the chat under the mouse (a bag, the map): the
+	-- frame under the mouse is then neither the chat window, one of its children (its
+	-- click-anywhere button), the copy button nor the world.
+	local function Covered(frame, button)
+		local focus
+		if GetMouseFoci then focus = GetMouseFoci()[1]
+		elseif GetMouseFocus then focus = GetMouseFocus() end
+		if not focus or focus == WorldFrame or focus == frame or focus == button then return false end
+		return not (focus.GetParent and focus:GetParent() == frame)
+	end
+
 	local function Hovered()
 		for id = 1, NUM_CHAT_WINDOWS or 10 do
 			local frame = _G['ChatFrame' .. id]
 			if frame and frame:IsShown() and frame.visibleLines then
 				local scale = frame:GetEffectiveScale()
 				local cx, cy = GetCursorPosition()
-				local x, y = cx / scale, cy / scale
-				local left, right, top, bottom = frame:GetLeft(), frame:GetRight(), frame:GetTop(), frame:GetBottom()
-				if left and x >= left - GUTTER and x <= right and y <= top and y >= bottom then
-					local index = CHT.LineAt(frame.visibleLines, x, y, GUTTER)
-					return index and frame.visibleLines[index]
+				local left, right, top, bottom = Rect(frame)
+				if left and not issecretvalue(scale) and not Covered(frame, button) then
+					local x, y = cx / scale, cy / scale
+					if x >= left - GUTTER and x <= right and y <= top and y >= bottom then
+						local index = CHT.LineAt(frame.visibleLines, x, y, GUTTER)
+						return index and frame.visibleLines[index]
+					end
 				end
 			end
 		end
@@ -110,7 +145,9 @@ function CHT:EnableCopyLines()
 			return
 		end
 		-- Keep the line while the cursor is on the button itself.
-		if current and button:IsShown() and button:IsMouseOver() then return end
+		-- Not once its line is hidden or its chat window is (a tab switch).
+		if current and button:IsShown() and button:IsMouseOver() and Usable(current)
+			and current:IsVisible() then return end
 		local line = Hovered()
 		if Usable(line) then
 			if line ~= current or not button:IsShown() then

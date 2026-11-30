@@ -10,13 +10,15 @@ local CHT = st:GetModule('Chat')
 
 local LINK_PREFIX = 'addon:SaftUI:url:'
 
--- The top-level domains a bare `host.tld` counts as a URL for.
-local TLDS = {}
-for tld in ('com net org gg io tv be co us uk de gl ly me app dev'):gmatch('%a+') do TLDS[tld] = true end
+-- The top-level domains a bare `host.tld` counts as a URL for. The short ones that
+-- are also words or typos ("see you.me", "name.de") need a path after them.
+local TLDS, PATH_TLDS = {}, {}
+for tld in ('com net org gg io tv app dev'):gmatch('%a+') do TLDS[tld] = true end
+for tld in ('be co us uk de gl ly me'):gmatch('%a+') do PATH_TLDS[tld] = true end
 
 -- Leading and trailing characters that belong to the sentence, not the URL.
 local LEADING = '[%(%[<"\']'
-local TRAILING = '[%.,!%?;:%)]'
+local TRAILING = '[%.,!%?;:%)"\'>%]]'
 
 -- Whether a token (no spaces or pipes, already trimmed) is a URL.
 local function IsURL(token)
@@ -27,8 +29,9 @@ local function IsURL(token)
 		return rest == '' or rest:find('^[/?#]') ~= nil or rest:find('^:%d') ~= nil
 	end
 	if not host:find('^[%w-]+%.[%w.-]+$') or host:find('%.%.') or host:find('[.-]$') then return false end
-	local tld = host:match('%.([%w-]+)$')
-	if not TLDS[tld:lower()] then return false end
+	local tld = host:match('%.([%w-]+)$'):lower()
+	if PATH_TLDS[tld] then return rest:find('^/.') ~= nil end
+	if not TLDS[tld] or host:find('^%d') then return false end
 	return rest == '' or rest:find('^[/?#]') ~= nil or rest:find('^:%d') ~= nil
 end
 
@@ -54,7 +57,7 @@ end
 -- The escape sequence (color, texture, atlas, literal pipe) that starts at a
 -- pipe, else just the pipe: a URL never runs across one.
 local function EscapeAt(text, pos)
-	for _, pattern in ipairs({ '^|c%x%x%x%x%x%x%x%x', '^|cn[^:|]*:', '^|r', '^|T.-|t', '^|A.-|a', '^||' }) do
+	for _, pattern in ipairs({ '^|c%x%x%x%x%x%x%x%x', '^|cn[^:|]*:', '^|r', '^|T.-|t', '^|A.-|a', '^|n', '^||' }) do
 		local _, last = text:find(pattern, pos)
 		if last then return last end
 	end
@@ -114,6 +117,7 @@ local EVENTS = {
 	'CHAT_MSG_PARTY', 'CHAT_MSG_PARTY_LEADER', 'CHAT_MSG_RAID', 'CHAT_MSG_RAID_LEADER',
 	'CHAT_MSG_RAID_WARNING', 'CHAT_MSG_INSTANCE_CHAT', 'CHAT_MSG_INSTANCE_CHAT_LEADER',
 	'CHAT_MSG_CHANNEL', 'CHAT_MSG_COMMUNITIES_CHANNEL', 'CHAT_MSG_BN_INLINE_TOAST_BROADCAST',
+	'CHAT_MSG_SYSTEM', 'CHAT_MSG_AFK', 'CHAT_MSG_DND', 'CHAT_MSG_BN_INLINE_TOAST_ALERT', 'CHAT_MSG_GUILD_ACHIEVEMENT',
 }
 
 -- A message event filter (ChatFrameFilters.lua): the first return says whether
