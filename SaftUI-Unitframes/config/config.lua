@@ -54,11 +54,70 @@ function UF:ConfigTarget(unit, element, key)
 	return target
 end
 
+-- The handler an option would use for key (get or set): its own, else the
+-- nearest parent group's, as AceConfig inherits it. info's path from
+-- info.options down to the option; groupOnly skips the option's own.
+local function Inherited(info, key, groupOnly)
+	local node = info.options
+	local handler = node and node[key]
+	for i = 1, groupOnly and #info - 1 or #info do
+		node = node and node.args and node.args[info[i]]
+		if not node then break end
+		if node[key] ~= nil then handler = node[key] end
+	end
+	return handler
+end
+
+-- info for the option beside info's (sibling, in the same group).
+local function SiblingInfo(info, sibling)
+	local copy = {}
+	for k, v in pairs(info) do copy[k] = v end
+	copy[#copy] = sibling
+	local parent = info.options
+	for i = 1, #info - 1 do parent = parent and parent.args and parent.args[info[i]] end
+	copy.option = parent and parent.args and parent.args[sibling]
+	return copy
+end
+
+-- A Relative toggle that keeps what it sizes the same size on screen: turned
+-- on, the number it pairs with (sizeKey, beside it in its group) becomes the
+-- difference from the unit frame's dimension (its height or width); turned
+-- off, the pixels again. Unit frame height 20 and a Size of 20 is a Size of 0
+-- with Relative on. The number is written through its own row's set, so a
+-- shared setting is made the unit's own as an edit of it would be. Turned
+-- off, the pixels are kept at least floor. On All units, which has no frame
+-- of its own, only the toggle changes. Returns the toggle.
+function UF.ConvertingRelativeToggle(toggle, unit, sizeKey, dimension, floor)
+	toggle.writesSibling = sizeKey -- the reset walk lets the converted number through (tests/lib/reset_walk.lua)
+	toggle.set = function(info, value)
+		local get = Inherited(info, 'get')
+		local was = type(get) == 'function' and get(info)
+		local frame = unit ~= 'all' and UF:GetProfileConfig()[unit]
+		local dim = type(frame) == 'table' and tonumber(frame[dimension])
+		if dim and (was and true or false) ~= (value and true or false) then
+			local sizeInfo = SiblingInfo(info, sizeKey)
+			local sizeGet, sizeSet = Inherited(sizeInfo, 'get'), Inherited(sizeInfo, 'set')
+			local size = type(sizeGet) == 'function' and tonumber(sizeGet(sizeInfo))
+			if size and type(sizeSet) == 'function' then
+				local converted = value and size - dim or math.max(floor or 0, size + dim)
+				-- An input's set takes text, as typed (generators.width and height).
+				if sizeInfo.option and sizeInfo.option.type == 'input' then converted = tostring(converted) end
+				sizeSet(sizeInfo, converted)
+			end
+		end
+		local set = Inherited(info, 'set', true) -- the group's: this is the toggle's own
+		if type(set) == 'function' then set(info, value) end
+	end
+	return toggle
+end
+
 -- An element's size (UF:UpdateElementSize), on one line: Width and its
 -- Relative, Height and its Relative. Untitled, so it reads as part of the
 -- options above it. The Width and Height boxes have a get that hands on to the
 -- element group's, and the reset kit reads their saved from that group.
-function UF.GenerateRelativeSizeConfigGroup(order)
+-- Toggling a Relative converts its number so the size on screen stays
+-- (UF.ConvertingRelativeToggle); unit is the page's.
+function UF.GenerateRelativeSizeConfigGroup(order, unit)
 	local G = st.Config.generators
 	local width = G.width(1, "The width in pixels. With Relative on, it's added to the unit frame's width: 0 is as wide as the unit frame, -4 is 4 narrower.")
 	width.size = 'small'
@@ -71,9 +130,13 @@ function UF.GenerateRelativeSizeConfigGroup(order)
 		inline = true,
 		args = {
 			width = width,
-			relative_width = G.toggle(2, 'Relative', 'Width follows the unit frame: it is added to the unit frame\'s width.', 'small'),
+			relative_width = UF.ConvertingRelativeToggle(
+				G.toggle(2, 'Relative', "Width follows the unit frame: it is added to the unit frame's width. Switching it keeps the width on screen the same.", 'small'),
+				unit, 'width', 'width'),
 			height = height,
-			relative_height = G.toggle(4, 'Relative', 'Height follows the unit frame: it is added to the unit frame\'s height.', 'small'),
+			relative_height = UF.ConvertingRelativeToggle(
+				G.toggle(4, 'Relative', "Height follows the unit frame: it is added to the unit frame's height. Switching it keeps the height on screen the same.", 'small'),
+				unit, 'height', 'height'),
 		},
 	}
 end

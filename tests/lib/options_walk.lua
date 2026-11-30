@@ -35,7 +35,7 @@ local SAFTUI_FIELDS = {
 	disabledDesc = true, justifyH = true, fill = true, footer = true, share = true, menu = true, menuTitle = true,
 	summary = true, mirrorOf = true, selectWidth = true,
 	default = true, pickerControl = true, pickerBand = true, reserveBox = true, searchText = true, toggle = true,
-	faceOnly = true, fontFields = true, saved = true, noReset = true, preview = true, applyOnRelease = true,
+	faceOnly = true, fontFields = true, saved = true, noReset = true, preview = true, applyOnRelease = true, writesSibling = true,
 }
 
 SAFTUI_TYPES = { position = true, item = true, font = true, statepreview = true, bagcategories = true, bagrule = true, bagitems = true }

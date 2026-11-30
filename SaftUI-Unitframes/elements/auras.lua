@@ -31,8 +31,9 @@ local UF = st:GetModule('Unitframes')
 ]]
 
 local function getButtonSize(unitframe, config)
+	-- A Relative size can take a button to nothing or less: one pixel at least.
 	return config.relative_size
-		and unitframe.config.height + config.size
+		and math.max(1, unitframe.config.height + config.size)
 		or config.size
 end
 
@@ -335,6 +336,10 @@ local function Constructor(unitframe, aura_type)
 	return auras
 end
 
+-- The Size slider's ends: a size in pixels is MIN_SIZE to MAX_SIZE, and a
+-- Relative size -MAX_SIZE to MAX_SIZE.
+local MIN_SIZE, MAX_SIZE = 4, 80
+
 local RELOAD = 'Reload to apply (/reload): aura groups are built once, when the unit frame is set up.'
 
 -- The note an aura area's Border and Cooldown -> Show end with on a unit's
@@ -420,6 +425,20 @@ local function GetConfigTable(unit, aura_type)
 	end
 
 	local noun = aura_type == 'Buffs' and 'buffs' or 'debuffs'
+
+	-- Each button's size: pixels, at least MIN_SIZE, or with Relative size on
+	-- the difference from the unit frame's height, which can be 0 or less.
+	local function SizeRange(order)
+		local size = generators.range(order, 'Size', -MAX_SIZE, MAX_SIZE, 1,
+			"Each button's width and height in pixels. With Relative size on, it's added to the unit frame's height: 0 is as tall as the unit frame, -8 is 8 smaller.")
+		size.validate = function(_, value)
+			if not Config().relative_size and (tonumber(value) or 0) < MIN_SIZE then
+				return ('Size is at least %d, or turn on Relative size to make it a difference from the unit frame\'s height.'):format(MIN_SIZE)
+			end
+			return true
+		end
+		return size
+	end
 	local FRAME_LEVEL = 'Draws the auras over the parts of the unit frame with a lower frame level, and under those with a higher one.'
 
 	local initialAnchor = {
@@ -508,11 +527,16 @@ local function GetConfigTable(unit, aura_type)
 				args = {
 					theme = generators.theme(1, "Each button's border and background."),
 					background = generators.background(1.5),
-					alpha = generators.alpha(2, ('How solid the %s are, from see-through to opaque.'):format(noun)),
+					-- Size and its Relative size side by side on one line.
 					-- Size and Max apply without a reload (StyleButton, the
 					-- container's max count); a size set in combat once it ends.
-					size = generators.range(3, 'Size', 4, 80, 1, "Each button's width and height in pixels."),
-					relative_size = generators.toggle(4, 'Relative size', "Size is added to the unit frame's height.", 'small'),
+					-- Below 4 only as a Relative size: 0 is as tall as the unit
+					-- frame, -8 is 8 smaller.
+					size = SizeRange(2),
+					relative_size = UF.ConvertingRelativeToggle(
+						generators.toggle(2.5, 'Relative size', "Size is added to the unit frame's height: 0 is as tall as the unit frame, -8 is 8 smaller. Switching it keeps the buttons the same size on screen.", 'small'),
+						unit, 'size', 'height', MIN_SIZE),
+					alpha = generators.alpha(3, ('How solid the %s are, from see-through to opaque.'):format(noun)),
 					max = generators.range(5, 'Max', 1, 40, 1, ('The most %s shown.'):format(noun)),
 					-- The filter applies without a reload (UF:ApplyAuraFilter).
 					onlyShowPlayer = generators.toggle(6, 'Only mine', 'Only auras you cast.', 'small'),

@@ -184,6 +184,26 @@ test('allow: a known side effect of a set is let through, and only that one', fu
 	check(has(problems, 'Page.box.a (toggle Marks)'), 'a different key is not the one allowed')
 end)
 
+test('a row that names writesSibling may write that key beside its own, and no other', function()
+	world()
+	local root = page(group({
+		saved = st.Config.SavedIn('t_'),
+		set = function(info, value)
+			st.config.profile.t_[info[#info]] = value
+			st.config.profile.t_.size = (st.config.profile.t_.size or 0) + 1 -- the converted sibling
+		end,
+		args = { a = { type = 'toggle', name = 'Converts', order = 1 } },
+	}))
+	local problems = R.problems(root, 'Page')
+	check(has(problems, 'outside its saved path'), 'without it the sibling write fails: ' .. table.concat(problems, '; '))
+	root.Page.args.box.args.a.writesSibling = 'size'
+	problems = R.problems(root, 'Page')
+	check(not has(problems, 'outside its saved path'), 'naming the sibling lets it through: ' .. table.concat(problems, '; '))
+	root.Page.args.box.args.a.writesSibling = 'other'
+	problems = R.problems(root, 'Page')
+	check(has(problems, 'outside its saved path'), 'naming another key does not: ' .. table.concat(problems, '; '))
+end)
+
 test('a reset that leaves the profile changed beyond the row is a problem', function()
 	world()
 	local root = page(group({
