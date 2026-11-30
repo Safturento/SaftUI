@@ -109,6 +109,7 @@ st.icons = {
 	skull = st:TexturePath('lucide-skull.tga'), -- the Spy skin's Kill on Sight button
 	eraser = st:TexturePath('lucide-eraser.tga'), -- and its Clear button
 	chartNoAxesColumn = st:TexturePath('lucide-chart-no-axes-column.tga'), -- and its Statistics button
+	copy = st:TexturePath('lucide-copy.tga'), -- the chat's copy button on the hovered line
 }
 
 st.FRAME_ANCHORS = {

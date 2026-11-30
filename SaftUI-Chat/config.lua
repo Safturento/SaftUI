@@ -21,5 +21,10 @@ st.defaults.chat = {
 	},
 	editbox = {
 		height = 25,
-	}
+	},
+	-- The copy icon on the hovered line (copylines.lua) and clickable URLs (urls.lua).
+	copy = {
+		lines = true,
+		urls = true,
+	},
 }

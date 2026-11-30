@@ -1,4 +1,4 @@
--- The /link copy dialog (SaftUI-Core/utilities.lua, EXTRACT_LINK_DIALOG).
+-- /link on the copy dialog (SaftUI-Core/utilities.lua, SAFTUI_COPY_DIALOG; copy_dialog_test.lua has the dialog itself).
 -- Its edit box is Blizzard's, so the dialog must not SetScript on it. Blizzard
 -- calls the dialog definition's EditBoxOnTextChanged / EditBoxOnEscapePressed
 -- as (editBox, data) (Blizzard_StaticPopup/SharedTemplates.lua, forever branch):
@@ -6,14 +6,14 @@
 -- dialog below plays Blizzard's part: it owns the edit box scripts and
 -- forwards to the definition the same way.
 
-local def = StaticPopupDialogs.EXTRACT_LINK_DIALOG
+local def = StaticPopupDialogs.SAFTUI_COPY_DIALOG
 local LINK = '|cff0070dd|Hitem:6948::::::::1:::::::|h[Hearthstone]|h|r'
 local ESCAPED = '\\124cff0070dd\\124Hitem:6948::::::::1:::::::\\124h[Hearthstone]\\124h\\124r'
 
 -- Stand-in for Blizzard's StaticPopup_Hide: hides the shown dialog.
 local shown
 function StaticPopup_Hide(which)
-	assert(which == 'EXTRACT_LINK_DIALOG', 'unexpected dialog ' .. tostring(which))
+	assert(which == 'SAFTUI_COPY_DIALOG', 'unexpected dialog ' .. tostring(which))
 	if shown then shown:Hide() end
 end
 
@@ -21,7 +21,7 @@ local script_calls
 local function make_dialog(with_get_edit_box)
 	local popup = CreateFrame('Frame', 'StaticPopupTest', UIParent)
 	local box = CreateFrame('EditBox', 'StaticPopupTestEditBox', popup)
-	popup.data = LINK
+	popup.data = { text = ESCAPED }
 	-- Blizzard's own handlers, set before the dialog's code runs.
 	box:SetScript('OnTextChanged', function(self)
 		def.EditBoxOnTextChanged(self, popup.data)
@@ -40,7 +40,7 @@ local function make_dialog(with_get_edit_box)
 end
 
 local function show(popup)
-	def.OnShow(popup, LINK)
+	def.OnShow(popup, popup.data)
 end
 
 test('OnShow sets the escaped link and highlights it', function()
@@ -89,10 +89,11 @@ test('no SetScript on the edit box, and Blizzard keeps its handlers', function()
 	check(box:GetScript('OnEscapePressed') ~= nil, 'OnEscapePressed still set')
 end)
 
-test('the slash command shows the dialog with the link as data', function()
+test('the slash command shows the dialog with the escaped link as data', function()
 	local got
 	function StaticPopup_Show(...) got = { ... } end
 	SlashCmdList.EXTRACT_LINK(LINK)
-	eq(got[1], 'EXTRACT_LINK_DIALOG', 'dialog')
-	eq(got[4], LINK, 'data')
+	eq(got[1], 'SAFTUI_COPY_DIALOG', 'dialog')
+	eq(got[2], 'Copy link', 'title')
+	eq(got[4].text, ESCAPED, 'data.text is the escaped link')
 end)

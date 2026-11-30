@@ -113,6 +113,24 @@ function CHT:GetConfigTable()
 							self:ApplyTabFading()
 						end,
 					},
+					copy_lines = {
+						order = 9,
+						name = 'Copy button',
+						desc = 'Show a copy icon beside the chat line under the mouse. Clicking it opens the line in a box you can copy from with Ctrl+C.',
+						type = 'toggle',
+						saved = st.Config.SavedAt('chat', 'copy', 'lines'),
+						get = function() return self.config.copy.lines end,
+						set = function(_, value) self.config.copy.lines = value end,
+					},
+					copy_urls = {
+						order = 10,
+						name = 'Clickable links',
+						desc = 'Make web addresses in chat clickable. Clicking one opens it in a box you can copy from with Ctrl+C. Applies to new messages.',
+						type = 'toggle',
+						saved = st.Config.SavedAt('chat', 'copy', 'urls'),
+						get = function() return self.config.copy.urls end,
+						set = function(_, value) self.config.copy.urls = value end,
+					},
 					position = position, -- last
 				},
 			},

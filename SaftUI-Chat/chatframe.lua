@@ -704,6 +704,11 @@ function CHT:OnEnable()
 	self:ApplyHolder()
 	self:RegisterChatMover()
 
+	-- Copy a message (copylines.lua) and clickable URLs (urls.lua): nothing on Blizzard's
+	-- chat frames but reads, a message filter and an EventRegistry callback.
+	self:EnableCopyLines()
+	self:EnableURLs()
+
 	-- self:SecureHook('FCFDock_UpdateTabs')
 	-- self:SecureHook('ChatEdit_UpdateHeader')
 	self:SecureHook('FloatingChatFrame_UpdateBackgroundAnchors', 'UpdateChatFrameDisplay')
