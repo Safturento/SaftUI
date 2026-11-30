@@ -19,8 +19,8 @@
 -- row's round trip. For a set with a known side effect, say Theme > Theme marking
 -- fonts.version: allow = { ['Fonts.theme.theme'] = { 'fonts.version' } }.
 -- A row whose option names writesSibling (a key beside its own) may also write
--- that key beside its saved path, as a unit frame's Relative toggle converts its
--- Size (UF.ConvertingRelativeToggle).
+-- that key beside its saved path in its probe, as a unit frame's Relative toggle
+-- converts its Size (UF.ConvertingRelativeToggle); its reset must put it back.
 --
 -- A group with `mirrorOf` (a part's settings drawn a second time, on a tab) is
 -- walked at its item: each value row under it is checked to be the item's own,
@@ -348,16 +348,17 @@ local function RoundTrip(root, row, label, allowed, problems, ctx)
 	if not OM.DefaultDiffers(root, row) then
 		problems[#problems + 1] = ('%s: the probe set did not make it differ from its default'):format(label)
 	end
+	-- A sibling the row writes is let through the probe only: its reset must put it back too.
+	local probeAllowed = allowed
 	if saved and type(row.option.writesSibling) == 'string' then
 		local sibling = { unpack(saved) }
 		sibling[#sibling] = row.option.writesSibling
-		local list = { Joined(sibling) }
-		for _, key in ipairs(allowed or {}) do list[#list + 1] = key end
-		allowed = list
+		probeAllowed = { Joined(sibling) }
+		for _, key in ipairs(allowed or {}) do probeAllowed[#probeAllowed + 1] = key end
 	end
 	if saved then
 		for _, at in ipairs(Changes(snapshot, st.config.profile, {}, {})) do
-			if not Under(at, saved) and not Allowed(at, allowed) then
+			if not Under(at, saved) and not Allowed(at, probeAllowed) then
 				problems[#problems + 1] = ('%s: the probe changed the profile outside its saved path (%s): %s'):format(
 					label, table.concat(saved, '.'), table.concat(at, '.'))
 			end

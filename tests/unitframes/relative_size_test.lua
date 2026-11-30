@@ -148,3 +148,37 @@ test("on a shared profile a member's switch makes its Size its own too; All unit
 	eq(all.debuffs.size, 17, 'All units: Size kept, it has no frame to convert by')
 	eq(#take_errors(), 0, 'no error')
 end)
+
+-- A Relative and its number mean nothing apart, so the share actions take both (UF.SharedPartner).
+test("a share action on a Relative takes its number with it, and the other way", function()
+	assert(UF:SharedReady(), 'still converted from the case before')
+	local root = Root()
+	local P = UF:GetProfileConfig()
+	local all = rawget(P, 'all')
+	eq(UF.SharedPartner('debuffs.relative_size'), 'debuffs.size', 'Relative size pairs with Size')
+	eq(UF.SharedPartner('debuffs.size'), 'debuffs.relative_size', 'and back')
+	eq(UF.SharedPartner('health.relative_height'), 'health.height', 'a bar\'s Relative height with its Height')
+	eq(UF.SharedPartner('debuffs.max'), nil, 'Max has none')
+	-- Reset (follow All units) on Relative size: Size follows too, so the buttons are All units' size.
+	all.debuffs.relative_size, all.debuffs.size = false, 24
+	UF:FollowAll('target', 'debuffs.relative_size')
+	UF:FollowAll('target', 'debuffs.size')
+	P.target.height = 30
+	check(OM.WriteValue(root, Debuffs(root, 'relative_size'), true), 'target: Relative size on')
+	eq(P.target.debuffs.size, -6, 'target: 24 on a 30 tall frame is -6')
+	UF:FollowAll('target', 'debuffs.relative_size')
+	eq(P.target.debuffs.relative_size, false, 'reset: Relative size follows All units')
+	eq(P.target.debuffs.size, 24, 'and so does Size, not left at -6')
+	check(not UF:IsOwn('target', 'debuffs.size'), 'Size follows again')
+	-- Apply to: the pair goes to the targets.
+	P.target.debuffs.relative_size, P.target.debuffs.size = true, 0
+	UF:OwnShared('target', 'debuffs.relative_size')
+	UF:OwnShared('target', 'debuffs.size')
+	UF:ApplyTo('target', 'debuffs.relative_size', { 'focus' })
+	eq(P.focus.debuffs.relative_size, true, 'focus: Relative size applied')
+	eq(P.focus.debuffs.size, 0, 'focus: with its Size')
+	UF:ApplyToAll('target', 'debuffs.relative_size')
+	eq(all.debuffs.relative_size, true, 'All units: Relative size from target')
+	eq(all.debuffs.size, 0, 'All units: with its Size')
+	eq(#take_errors(), 0, 'no error')
+end)

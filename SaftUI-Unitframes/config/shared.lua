@@ -759,7 +759,7 @@ end
 
 -- The member follows All units again: the flag is false (never nil) and its stored value becomes All
 -- units'. Returns the units whose stored value changed.
-function UF:FollowAll(unit, key)
+local function FollowAllOne(self, unit, key)
 	local profile = self:GetProfileConfig()
 	local why = NotReady(profile)
 	if why then return false, why end
@@ -775,7 +775,7 @@ end
 
 -- From a member: All units takes the member's value, then every member that has the key follows it.
 -- From 'all': every member follows. Returns the units whose stored value changed.
-function UF:ApplyToAll(unit, key)
+local function ApplyToAllOne(self, unit, key)
 	local profile = self:GetProfileConfig()
 	local why = NotReady(profile)
 	if why then return false, why end
@@ -799,7 +799,7 @@ end
 -- targets: a list of units. A target that doesn't have the key is skipped. From a member: each target
 -- owns a copy of the member's value, or follows when that value is All units'. From 'all': each target
 -- follows. Returns the units whose stored value changed.
-function UF:ApplyTo(unit, key, targets)
+local function ApplyToOne(self, unit, key, targets)
 	local profile = self:GetProfileConfig()
 	local why = NotReady(profile)
 	if why then return false, why end
@@ -835,6 +835,50 @@ function UF:ApplyTo(unit, key, targets)
 	end
 	return Ordered(changed)
 end
+
+-- A Relative toggle and the number it pairs with (relative_size and size, relative_width and width,
+-- relative_height and height, in one config) mean nothing apart: the number is a difference from the
+-- unit frame's with the toggle on and pixels with it off. So a share action on either takes the other
+-- with it, and a unit never ends up with one followed and the other its own (UF.ConvertingRelativeToggle).
+local PAIRS = { relative_size = 'size', relative_width = 'width', relative_height = 'height',
+	size = 'relative_size', width = 'relative_width', height = 'relative_height' }
+
+-- The key of the entry paired with key, or nil.
+function UF.SharedPartner(key)
+	local prefix, last = key:match('^(.*%.)([^.]+)$')
+	local other = last and PAIRS[last]
+	local partner = other and prefix .. other
+	return partner and BY_KEY[partner] and partner or nil
+end
+
+-- Runs one of the share actions below on key and on its partner, the units changed by either.
+local function WithPartner(one, self, unit, key, ...)
+	local first, why = one(self, unit, key, ...)
+	if first == false then return false, why end
+	local partner = UF.SharedPartner(key)
+	if not partner then return first end
+	local second = one(self, unit, partner, ...)
+	if second == false then return first end
+	local changed = {}
+	for _, list in ipairs({ first, second }) do
+		for _, changedUnit in ipairs(list) do changed[changedUnit] = true end
+	end
+	return Ordered(changed)
+end
+
+-- The member follows All units again: the flag is false (never nil) and its stored value becomes All
+-- units'. Returns the units whose stored value changed. A Relative and its number go together.
+function UF:FollowAll(unit, key) return WithPartner(FollowAllOne, self, unit, key) end
+
+-- From a member: All units takes the member's value, then every member that has the key follows it.
+-- From 'all': every member follows. Returns the units whose stored value changed. A Relative and its
+-- number go together.
+function UF:ApplyToAll(unit, key) return WithPartner(ApplyToAllOne, self, unit, key) end
+
+-- From a member: each target owns a copy of the member's value, or follows when that value is All
+-- units'. From 'all': each target follows. Returns the units whose stored value changed. A Relative and
+-- its number go together.
+function UF:ApplyTo(unit, key, targets) return WithPartner(ApplyToOne, self, unit, key, targets) end
 
 -- The members, in order, that have the key and own it.
 function UF:OwnersOf(key)

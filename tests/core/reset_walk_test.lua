@@ -190,7 +190,8 @@ test('a row that names writesSibling may write that key beside its own, and no o
 		saved = st.Config.SavedIn('t_'),
 		set = function(info, value)
 			st.config.profile.t_[info[#info]] = value
-			st.config.profile.t_.size = (st.config.profile.t_.size or 0) + 1 -- the converted sibling
+			-- The converted sibling: +1 on, -1 off, so a reset puts it back.
+			st.config.profile.t_.size = (st.config.profile.t_.size or 0) + (value and 1 or -1)
 		end,
 		args = { a = { type = 'toggle', name = 'Converts', order = 1 } },
 	}))
@@ -202,6 +203,14 @@ test('a row that names writesSibling may write that key beside its own, and no o
 	root.Page.args.box.args.a.writesSibling = 'other'
 	problems = R.problems(root, 'Page')
 	check(has(problems, 'outside its saved path'), 'naming another key does not: ' .. table.concat(problems, '; '))
+	-- A reset that leaves the sibling changed is still a problem.
+	root.Page.args.box.set = function(info, value)
+		st.config.profile.t_[info[#info]] = value
+		st.config.profile.t_.size = (st.config.profile.t_.size or 0) + 1
+	end
+	root.Page.args.box.args.a.writesSibling = 'size'
+	problems = R.problems(root, 'Page')
+	check(has(problems, 'after its reset the profile differs'), 'a sibling its reset does not put back fails: ' .. table.concat(problems, '; '))
 end)
 
 test('a reset that leaves the profile changed beyond the row is a problem', function()

@@ -32,9 +32,9 @@ local UF = st:GetModule('Unitframes')
 
 local function getButtonSize(unitframe, config)
 	-- A Relative size can take a button to nothing or less: one pixel at least.
-	return config.relative_size
-		and math.max(1, unitframe.config.height + config.size)
-		or config.size
+	return math.max(1, config.relative_size
+		and unitframe.config.height + config.size
+		or config.size)
 end
 
 -- The aura area's own size from its config: a row of Per row buttons and as

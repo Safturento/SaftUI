@@ -227,9 +227,13 @@ local function PausedReset(unit, entry, option)
 			local profile = UF:GetProfileConfig()
 			local all, config = rawget(profile, 'all'), profile[unit]
 			if all and type(config) == 'table' then
-				UF.CopyShared(entry, all, config)
-				local own = rawget(config, 'own')
-				if own then own[entry.key] = false end
+				-- A Relative and its number follow together (UF.SharedPartner).
+				local partner = UF.SharedPartner(entry.key)
+				for _, each in ipairs({ entry, partner and UF.SHARED_BY_KEY and UF.SHARED_BY_KEY[partner] or nil }) do
+					UF.CopyShared(each, all, config)
+					local own = rawget(config, 'own')
+					if own then own[each.key] = false end
+				end
 				UF:UpdateConfig(unit, entry.element)
 			end
 		end,
