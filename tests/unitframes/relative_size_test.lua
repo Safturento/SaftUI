@@ -4,7 +4,8 @@
 -- line (UF.GenerateRelativeSizeConfigGroup). Switching one converts the number
 -- it pairs with so the size on screen stays: frame height 20 and Size 20 is
 -- Size 0 with Relative size on, and back. An aura Size is at least 4 in pixels
--- and can be 0 or less as a Relative size. On a member of a shared profile the
+-- and can be 0 or less as a Relative size; it is a number box beside its
+-- Relative size, as each Width and Height is. On a member of a shared profile the
 -- converted number is made the unit's own, as an edit of it is; All units,
 -- which has no frame, only switches.
 --
@@ -48,17 +49,17 @@ test('an aura Size can be 0 or less only as a Relative size', function()
 	local root = Root()
 	local P = UF:GetProfileConfig()
 	local size = Debuffs(root, 'size')
-	check(size.option.min <= -40, 'the slider reaches below 0: ' .. tostring(size.option.min))
+	eq(size.option.type, 'input', 'a number box, as Width and Height are')
 	P.target.debuffs.relative_size, P.target.debuffs.size = true, 0
-	check(OM.WriteValue(root, size, -8), 'Relative: -8 is taken')
+	check(OM.WriteValue(root, size, '-8'), 'Relative: -8 is taken')
 	eq(P.target.debuffs.size, -8, '-8 saved')
-	check(OM.WriteValue(root, size, 0), 'Relative: 0 is taken')
+	check(OM.WriteValue(root, size, '0'), 'Relative: 0 is taken')
 	eq(P.target.debuffs.size, 0, '0 saved')
 	P.target.debuffs.relative_size, P.target.debuffs.size = false, 20
-	local ok = OM.WriteValue(root, size, 0)
+	local ok = OM.WriteValue(root, size, '0')
 	check(not ok, 'in pixels, 0 is refused')
 	eq(P.target.debuffs.size, 20, 'and not saved')
-	check(OM.WriteValue(root, size, 4), 'in pixels, 4 is taken')
+	check(OM.WriteValue(root, size, '4'), 'in pixels, 4 is taken')
 	eq(P.target.debuffs.size, 4, '4 saved')
 	take_errors()
 end)

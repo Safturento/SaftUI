@@ -336,9 +336,8 @@ local function Constructor(unitframe, aura_type)
 	return auras
 end
 
--- The Size slider's ends: a size in pixels is MIN_SIZE to MAX_SIZE, and a
--- Relative size -MAX_SIZE to MAX_SIZE.
-local MIN_SIZE, MAX_SIZE = 4, 80
+-- The least aura Size in pixels; a Relative size can be 0 or less.
+local MIN_SIZE = 4
 
 local RELOAD = 'Reload to apply (/reload): aura groups are built once, when the unit frame is set up.'
 
@@ -427,12 +426,16 @@ local function GetConfigTable(unit, aura_type)
 	local noun = aura_type == 'Buffs' and 'buffs' or 'debuffs'
 
 	-- Each button's size: pixels, at least MIN_SIZE, or with Relative size on
-	-- the difference from the unit frame's height, which can be 0 or less.
-	local function SizeRange(order)
-		local size = generators.range(order, 'Size', -MAX_SIZE, MAX_SIZE, 1,
+	-- the difference from the unit frame's height, which can be 0 or less. A
+	-- number box beside its Relative size, as each Width and Height is.
+	local function SizeInput(order)
+		local size = generators.height(order,
 			"Each button's width and height in pixels. With Relative size on, it's added to the unit frame's height: 0 is as tall as the unit frame, -8 is 8 smaller.")
+		size.name, size.size = 'Size', 'small'
 		size.validate = function(_, value)
-			if not Config().relative_size and (tonumber(value) or 0) < MIN_SIZE then
+			local number = tonumber(value)
+			if not number then return 'Size is a number.' end
+			if not Config().relative_size and number < MIN_SIZE then
 				return ('Size is at least %d, or turn on Relative size to make it a difference from the unit frame\'s height.'):format(MIN_SIZE)
 			end
 			return true
@@ -527,12 +530,12 @@ local function GetConfigTable(unit, aura_type)
 				args = {
 					theme = generators.theme(1, "Each button's border and background."),
 					background = generators.background(1.5),
-					-- Size and its Relative size side by side on one line.
+					-- Size and its Relative size side by side, as Width and its Relative.
 					-- Size and Max apply without a reload (StyleButton, the
 					-- container's max count); a size set in combat once it ends.
 					-- Below 4 only as a Relative size: 0 is as tall as the unit
 					-- frame, -8 is 8 smaller.
-					size = SizeRange(2),
+					size = SizeInput(2),
 					relative_size = UF.ConvertingRelativeToggle(
 						generators.toggle(2.5, 'Relative size', "Size is added to the unit frame's height: 0 is as tall as the unit frame, -8 is 8 smaller. Switching it keeps the buttons the same size on screen.", 'small'),
 						unit, 'size', 'height', MIN_SIZE),

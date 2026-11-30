@@ -254,7 +254,7 @@ local function Auras(config, element, own, border)
 		{ 'onlyShowPlayer', 'Only mine', 'toggle' },
 		{ 'position', 'Position', 'position' },
 		{ 'relative_size', 'Relative size', 'toggle' },
-		{ 'size', 'Size', 'range' },
+		{ 'size', 'Size', 'input' },
 		{ 'spacing', 'Spacing', 'range' },
 		{ 'theme', 'Theme', 'select' },
 		{ 'cooldown.enable', 'Cooldown', 'toggle' },
