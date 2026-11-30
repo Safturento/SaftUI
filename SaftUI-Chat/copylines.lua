@@ -79,7 +79,10 @@ function CHT:EnableCopyLines()
 	if self.copyButton then return end
 
 	local button = CreateFrame('Button', 'SaftUIChatCopyButton', UIParent)
-	button:SetFrameStrata('HIGH')
+	-- Strata and level are the hovered chat window's (plus a few levels), set as it is
+	-- placed: a window over the chat (bags, the map) draws over the icon and takes its
+	-- clicks, with no test of what is under the mouse (other addons' invisible frames,
+	-- the addon compartment's, can sit over the chat and would hide it).
 	button:SetSize(ICON_SIZE, ICON_SIZE)
 	button.icon = button:CreateTexture(nil, 'OVERLAY')
 	button.icon:SetAllPoints()
@@ -111,17 +114,6 @@ function CHT:EnableCopyLines()
 		if text and text ~= '' then st:ShowCopyDialog('Copy message', text) end
 	end)
 
-	-- Whether another window is over the chat under the mouse (a bag, the map): the
-	-- frame under the mouse is then neither the chat window, one of its children (its
-	-- click-anywhere button), the copy button nor the world.
-	local function Covered(frame, button)
-		local focus
-		if GetMouseFoci then focus = GetMouseFoci()[1]
-		elseif GetMouseFocus then focus = GetMouseFocus() end
-		if not focus or focus == WorldFrame or focus == frame or focus == button then return false end
-		return not (focus.GetParent and focus:GetParent() == frame)
-	end
-
 	local function Hovered()
 		for id = 1, NUM_CHAT_WINDOWS or 10 do
 			local frame = _G['ChatFrame' .. id]
@@ -129,11 +121,11 @@ function CHT:EnableCopyLines()
 				local scale = frame:GetEffectiveScale()
 				local cx, cy = GetCursorPosition()
 				local left, right, top, bottom = Rect(frame)
-				if left and not issecretvalue(scale) and not Covered(frame, button) then
+				if left and not issecretvalue(scale) then
 					local x, y = cx / scale, cy / scale
 					if x >= left - GUTTER and x <= right and y <= top and y >= bottom then
 						local index = CHT.LineAt(frame.visibleLines, x, y, GUTTER)
-						return index and frame.visibleLines[index]
+						return index and frame.visibleLines[index], frame
 					end
 				end
 			end
@@ -156,10 +148,12 @@ function CHT:EnableCopyLines()
 		-- Not once its line is hidden or its chat window is (a tab switch).
 		if current and button:IsShown() and button:IsMouseOver() and Usable(current)
 			and current:IsVisible() then return end
-		local line = Hovered()
+		local line, frame = Hovered()
 		if Usable(line) then
 			if line ~= current or not button:IsShown() then
 				current = line
+				button:SetFrameStrata(frame:GetFrameStrata())
+				button:SetFrameLevel(frame:GetFrameLevel() + 10)
 				button:ClearAllPoints()
 				button:SetPoint('RIGHT', line, 'LEFT', -GAP, 0)
 			end
