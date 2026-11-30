@@ -6,4 +6,6 @@
 
 config.lua
 chatframe.lua
+copylines.lua
+urls.lua
 options.lua
