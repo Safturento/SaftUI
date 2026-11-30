@@ -190,3 +190,13 @@ test('secret line positions are skipped, not compared', function()
 	rawset(l, 'GetTop', nil)
 	restore()
 end)
+
+test('the icon rests dim and lights under hover (the glyph states keep their hooks)', function()
+	local icon = button.icon
+	local r0 = icon:GetVertexColor()
+	stub.fire_script(button, 'OnEnter')
+	local r1 = icon:GetVertexColor()
+	check(r1 > r0, 'brighter under hover')
+	stub.fire_script(button, 'OnLeave')
+	eq(icon:GetVertexColor(), r0, 'back to rest')
+end)

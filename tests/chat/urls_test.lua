@@ -170,3 +170,7 @@ test("short TLDs that are also words need a path; quotes and brackets stay outsi
 	eq(CHT.Linkify('"www.x.com"'), '"' .. link('www.x.com') .. '"')
 	eq(CHT.Linkify('a|nwww.x.com'), 'a|n' .. link('www.x.com'))
 end)
+
+test("a host starting with a digit", function()
+	eq(CHT.Linkify('9gag.com'), link('9gag.com'))
+end)

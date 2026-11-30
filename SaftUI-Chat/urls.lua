@@ -31,7 +31,7 @@ local function IsURL(token)
 	if not host:find('^[%w-]+%.[%w.-]+$') or host:find('%.%.') or host:find('[.-]$') then return false end
 	local tld = host:match('%.([%w-]+)$'):lower()
 	if PATH_TLDS[tld] then return rest:find('^/.') ~= nil end
-	if not TLDS[tld] or host:find('^%d') then return false end
+	if not TLDS[tld] then return false end
 	return rest == '' or rest:find('^[/?#]') ~= nil or rest:find('^:%d') ~= nil
 end
 

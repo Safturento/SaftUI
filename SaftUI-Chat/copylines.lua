@@ -12,6 +12,12 @@ local GAP = 2 -- between the icon and the line
 local GUTTER = ICON_SIZE + 4 -- the strip left of a line where the icon sits
 local THROTTLE = 0.05
 
+-- Under the mouse: Text > Normal itself.
+local function GlyphHover()
+	local n = st:Color('text', 'normal')
+	return n.r, n.g, n.b
+end
+
 -- Its rest: Text > Normal, dimmed, so it doesn't pull the eye off the chat.
 local function GlyphRest()
 	local n = st:Color('text', 'normal')
@@ -78,8 +84,6 @@ function CHT:EnableCopyLines()
 	button.icon = button:CreateTexture(nil, 'OVERLAY')
 	button.icon:SetAllPoints()
 	if st.icons.copy then button.icon:SetTexture(st.icons.copy) end
-	-- The kit's glyph states: dim at rest, lit under hover and pushed.
-	st:AddStates(button, 'glyph', { glyph = button.icon, glyphRest = GlyphRest })
 	button:Hide()
 	button:SetScript('OnEnter', function(self)
 		if not GameTooltip or GameTooltip:IsForbidden() then return end
@@ -92,6 +96,10 @@ function CHT:EnableCopyLines()
 	end
 	button:SetScript('OnLeave', Away)
 	button:SetScript('OnHide', Away)
+	-- The kit's glyph states, after the scripts (a SetScript drops their hooks): dim
+	-- at rest, lit under hover and pushed. PaintStates puts the rest color on now.
+	st:AddStates(button, 'glyph', { glyph = button.icon, glyphRest = GlyphRest, glyphHover = GlyphHover })
+	st:PaintStates(button)
 	self.copyButton = button
 
 	-- The line the button is on, read again at click time (a line's text changes as
