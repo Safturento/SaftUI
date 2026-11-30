@@ -116,7 +116,7 @@ local function game_api()
 	-- the history's millisecond clock.
 	C_LootHistory = {
 		GetLootHistoryTime = function() return stub.time * 1000 end,
-		GetAllEncounterInfos = function() return { { encounterID = 7, startTime = 0, duration = 600000 } } end,
+		GetAllEncounterInfos = function() return { game.encounter or { encounterID = 7, startTime = 0, duration = 600000 } } end,
 		GetSortedDropsForEncounter = function(encounterID)
 			return encounterID == 7 and game.drops or {}
 		end,
@@ -1253,6 +1253,74 @@ test('the last to choose gets the final counts whichever comes first, the histor
 	if not bar then return end
 	eq(count(bar, 'Greed'), '2', "B: Mistweave's and yours")
 	eq(count(bar, 'Pass'), '1', "B: and Quickshot's pass")
+end)
+
+-- Loot that isn't a boss's (trash, chests) goes in one encounter of its own
+-- that every such drop joins as it comes, so the encounter's own start and
+-- roll time are its first drop's, long gone by a later roll. Each drop keeps
+-- its own start and time.
+test("a drop in an encounter whose own roll time is long over still gives a live roll its counts (trash)", function()
+	world()
+	stub.time = 900
+	game.encounter = { encounterID = 7, startTime = 0, duration = 120000 }
+	local drop = add_drop('amulet', { { 'Mistweave', 'PRIEST', 'Greed' } })
+	drop.startTime, drop.duration = 900000, 120000
+	local roll = start_roll('amulet')
+	LT:UpdateRollBars()
+	choose(roll, 'Greed', drop)
+	local bar = held_bar(roll)
+	if not check(bar ~= nil, 'held') then return end
+	eq(bar.dropID, '7:1', 'matched to its drop')
+	eq(count(bar, 'Greed'), '2', "with the counts: Mistweave's Greed and yours")
+	drop.winner = { playerName = 'Mistweave', playerClass = 'PRIEST' }
+	LT:UpdateRollBars()
+	check(bar.finishedAt ~= nil, 'and it finishes when its drop resolves')
+end)
+
+test("with debug on, a live roll with no open drop prints the history's drops of its item, once", function()
+	world()
+	local drop = add_drop('amulet', {})
+	drop.startTime, drop.duration = 0, 1000
+	stub.time = 50
+	st.DEBUG = true
+	local lines = printed_by(function()
+		start_roll('amulet')
+		LT:UpdateRollBars()
+		LT:UpdateRollBars()
+	end)
+	local found = 0
+	for _, line in ipairs(lines) do
+		if line:find('no drop; history has', 1, true) then found = found + 1 end
+	end
+	eq(found, 1, 'one line for its one drop, not one per update')
+	check(any_line(lines, 'drop start 0 time 1000'), "with the drop's own times")
+	-- A roll that shows before its drop comes in prints nothing until then.
+	lines = printed_by(function()
+		start_roll('sword')
+		LT:UpdateRollBars()
+	end)
+	check(not any_line(lines, 'no drop'), 'nothing while the history has none of its item')
+	local late = add_drop('sword', {})
+	late.startTime, late.duration = 0, 1000
+	lines = printed_by(function() LT:UpdateRollBars() end)
+	check(any_line(lines, 'no drop; history has'), 'its drop comes in and does not match: now it prints')
+	st.DEBUG = false
+end)
+
+test("a drop with no roll time of its own is over by its encounter's, so a stale one takes no new roll", function()
+	world()
+	stub.time = 900
+	game.encounter = { encounterID = 7, startTime = 0, duration = 120000 }
+	local stale = add_drop('amulet', {})
+	stale.startTime, stale.duration = nil, 0
+	local fresh = add_drop('amulet', { { 'Mistweave', 'PRIEST', 'Greed' } })
+	fresh.startTime, fresh.duration = 900000, 120000
+	local roll = start_roll('amulet')
+	LT:UpdateRollBars()
+	choose(roll, 'Greed', fresh)
+	local bar = held_bar(roll)
+	if not check(bar ~= nil, 'held') then return end
+	eq(bar.dropID, '7:2', 'matched to the fresh drop, not the stale one')
 end)
 
 test('a roll with no loot history drop is held with no counts', function()
