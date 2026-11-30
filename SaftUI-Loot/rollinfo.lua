@@ -223,6 +223,7 @@ end
 local function ClearBar(state)
 	state.rollID, state.link, state.item, state.itemID = nil, nil, nil, nil
 	state.dropID, state.rolls, state.lastDropID = nil, nil, nil
+	state.noDropNoted = nil
 	LT:SetRollCounts(state.counts, nil)
 end
 
@@ -283,6 +284,30 @@ function LT:ReadDropRolls(dropID)
 	local encounterID, index = dropID:match('^(%-?%d+):(%-?%d+)$')
 	local info = encounterID and C_LootHistory.GetSortedInfoForDrop(tonumber(encounterID), tonumber(index))
 	return self:SummarizeDrop(info)
+end
+
+-- /sui debug: a live roll found no open drop of its item. Prints every history
+-- drop of that item, open or not, with its encounter's and its own start and
+-- roll time on the history's clock, to see why. True when it printed any: the
+-- roll is then noted, so it prints once.
+function LT:DebugNoDrop(state)
+	local PlainNumber = self.PlainNumber
+	local now = C_LootHistory and C_LootHistory.GetLootHistoryTime and PlainNumber(C_LootHistory.GetLootHistoryTime())
+	local lines = 0
+	for _, encounter in ipairs(C_LootHistory and C_LootHistory.GetAllEncounterInfos() or {}) do
+		local encounterID = type(encounter) == 'table' and PlainNumber(encounter.encounterID)
+		for _, drop in ipairs(encounterID and C_LootHistory.GetSortedDropsForEncounter(encounterID) or {}) do
+			local link = type(drop) == 'table' and self.PlainString(drop.itemHyperlink)
+			if link and self.ItemID(link) == state.itemID then
+				lines = lines + 1
+				st:Debug('Loot', 'roll', state.rollID, 'no drop; history has', encounterID .. ':' .. tostring(PlainNumber(drop.lootListKey) or PlainNumber(drop.lootListID)),
+					'now', now, 'encounter start', PlainNumber(encounter.startTime), 'time', PlainNumber(encounter.duration),
+					'drop start', PlainNumber(drop.startTime), 'time', PlainNumber(drop.duration),
+					'ended', (not issecretvalue(drop.allPassed) and drop.allPassed == true) or type(drop.winner) == 'table', 'your state', PlainNumber(drop.playerRollState))
+			end
+		end
+	end
+	return lines > 0
 end
 
 -- Matches every shown roll bar and every held roll (roll.lua) to a drop still
@@ -375,6 +400,16 @@ function LT:UpdateRollBars()
 	for pass = 1, 2 do
 		ClaimDrops(held, open, claimed, pass, Chosen)
 		ClaimDrops(shown, open, claimed, pass, StillYours)
+	end
+	if st.DEBUG then
+		for _, state in ipairs(shown) do
+			-- Not before the history has the item: a bar often shows a moment
+			-- before its drop comes in. A bar that had a drop and let it go (a
+			-- held roll took it, or it resolved) says nothing.
+			if not state.dropID and not state.lastDropID and not state.noDropNoted then
+				state.noDropNoted = self:DebugNoDrop(state)
+			end
+		end
 	end
 
 	-- The sorted info orders each choice's players as Blizzard's Loot Rolls window does.

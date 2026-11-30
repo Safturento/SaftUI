@@ -163,6 +163,7 @@ Format: see the user-level `~/.claude/CLAUDE.md` "Followup detection" section.
   - [2026-11-07 — Profile settings that still need a /reload after a profile switch](#2026-11-07--profile-settings-that-still-need-a-reload-after-a-profile-switch)
   - [2026-11-05 — Aura filters and per-aura styling lost in the oUF aura-container rewrite](#2026-11-05--aura-filters-and-per-aura-styling-lost-in-the-ouf-aura-container-rewrite)
 - [Resolved](#resolved)
+  - [2026-11-30 — Loot rolls: counts only on boss loot](#2026-11-30--loot-rolls-counts-only-on-boss-loot)
   - [2026-11-22 — Loot rolls: a finished held roll stays for its whole timer](#2026-11-22--loot-rolls-a-finished-held-roll-stays-for-its-whole-timer)
   - [2026-11-19 — Clicking a SaftUI nameplate doesn't target its unit](#2026-11-19--clicking-a-saftui-nameplate-doesnt-target-its-unit)
   - [2026-11-15 — UI scale: E4, SetScale in combat](#2026-11-15--ui-scale-e4-setscale-in-combat)
@@ -2831,7 +2832,7 @@ The one route left is to work out the button order without reading the buttons. 
 - **Roll order:** rollIDs rise in the order rolls start. Identical items pair with bars first come, first served on that.
 - **History at load:** `C_LootHistory` is filled at PLAYER_LOGIN after a `/reload`, empty after a relog, and filled an encounter at a time. The load-time prune only drops keys of encounters present in the history. If an encounter is only partly listed at load, a drop missing from it can come back as a duplicate result.
 - **History clears:** it's unknown when `LOOT_HISTORY_CLEAR_HISTORY` fires (zoning, leaving the group).
-- **Trash rolls:** it's unknown whether trash and other non-boss group-loot rolls appear in `C_LootHistory` on Forever. README says "every item your group rolls on".
+- **Trash rolls:** it's unknown whether trash and other non-boss group-loot rolls appear in `C_LootHistory` on Forever. README says "every item your group rolls on". **2026-11-30:** the owner says the feed shows trash roll results, so they do appear; the roll bars' counts still showed only for boss loot (see Resolved: [Loot rolls: counts only on boss loot](#2026-11-30--loot-rolls-counts-only-on-boss-loot)).
 - **Held rolls** (`roll.lua`'s held rolls, `rollinfo.lua`'s `OnRollChosen` and `OnBarHide`), from Blizzard's source, not the game:
   - a plain click with no confirmation: **seen in game 2026-11-15** (the owner's debug lines, one click; which choice it was is not known): the bar hid before the post-hook ran (`bar hid: ... choice noted false frame hidden true`, then `choice not noted: ... no shown bar with that roll`), so the client cancels the roll inside `RollOnLoot` (inferred from that order; not read from C code). Not yet seen: the hold working after the fix (`PreClick`, `OnRollPreClick`), each choice, a main spec Need (its 5 second dice animation before the bar hides) and a choice that asks for a confirmation (bind on pickup), where the bar stays up and the post-hook notes the choice;
   - a roll's time: `START_LOOT_ROLL`'s rollTime and `GetLootRollTimeLeft` share a unit (Blizzard's `GroupLootFrame_OnUpdate` clamps one to the other) and `GetLootRollTimeLeft` is documented in milliseconds, so the live bars' countdown, which showed it as seconds, was wrong. `LT.RollSeconds` takes a length over 1000 as milliseconds, and the live and held countdowns both read through it. Look at the countdown in game;
@@ -3073,6 +3074,22 @@ Once both are confirmed, record the duration-object pattern in `.agents/clients.
 **Open questions:** Which of the old filter options are worth keeping at all? (Removing groups isn't supported; changing a group's filter, max and layout is.)
 
 ## Resolved
+
+### 2026-11-30 — Loot rolls: counts only on boss loot
+
+**What:** The roll bars' live counts and the who-rolled-what tooltip showed only on boss loot; trash and other non-boss group rolls had none, while the loot feed's results for the same rolls were fine.
+
+**Why noticed:** The owner, in game on 2026-11-30.
+
+**Anchors:** `SaftUI-Loot/Feed/loothistory.lua` (`LT:GetOpenDrops`, `RollTimeOver`), `SaftUI-Loot/rollinfo.lua` (`LT:DebugNoDrop`), `tests/loot/roll_held_test.lua` (the trash encounter and debug tests).
+
+**What's been considered:** The feed reads every drop that ends, with no time check, so the history does list trash drops. The bars only match drops `LT:GetOpenDrops` returns, and it skipped a whole encounter once the encounter's own `startTime` plus `duration` had passed. Blizzard's Loot Rolls window treats those as one timer for the encounter, which fits a boss, whose drops all start together. The likely reading (from the symptom, not confirmed in game) is that non-boss loot gathers in one encounter whose time is its first drop's, so every later drop there was skipped.
+
+**Shape of work:** Done on `fix-roll-trash`: each drop's own `startTime` and `duration` decide whether it's still open (`DropTimeOver`); the encounter's time stands in only for a drop whose own can't be read, so a stale unresolved drop with no time doesn't take new rolls. With `/sui debug` on, a live roll that finds no open drop prints, once the history has drops of its item, every one of them with the encounter's and the drop's times and your state (`roll <id> no drop; history has ...`).
+
+**Open questions:** If a trash drop's own `startTime` is also its encounter's (not its own), its counts will still be missing; the debug line shows it (drop start far behind `now`). Then the per-drop time check needs another basis.
+
+**Resolved 2026-11-30:** fixed on `fix-roll-trash`; awaiting the owner's next trash roll.
 
 ### 2026-11-22 — Loot rolls: a finished held roll stays for its whole timer
 
