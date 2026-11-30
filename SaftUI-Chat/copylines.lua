@@ -79,10 +79,10 @@ function CHT:EnableCopyLines()
 	if self.copyButton then return end
 
 	local button = CreateFrame('Button', 'SaftUIChatCopyButton', UIParent)
-	-- Strata and level are the hovered chat window's (plus a few levels), set as it is
-	-- placed: a window over the chat (bags, the map) draws over the icon and takes its
-	-- clicks, with no test of what is under the mouse (other addons' invisible frames,
-	-- the addon compartment's, can sit over the chat and would hide it).
+	-- HIGH, over the chat's backdrop (SaftUI's frame on the chat window, drawn above
+	-- its lines). Nothing tests what is under the mouse: other addons' invisible
+	-- frames can sit over the chat and would hide it.
+	button:SetFrameStrata('HIGH')
 	button:SetSize(ICON_SIZE, ICON_SIZE)
 	button.icon = button:CreateTexture(nil, 'OVERLAY')
 	button.icon:SetAllPoints()
@@ -148,12 +148,10 @@ function CHT:EnableCopyLines()
 		-- Not once its line is hidden or its chat window is (a tab switch).
 		if current and button:IsShown() and button:IsMouseOver() and Usable(current)
 			and current:IsVisible() then return end
-		local line, frame = Hovered()
+		local line = Hovered()
 		if Usable(line) then
 			if line ~= current or not button:IsShown() then
 				current = line
-				button:SetFrameStrata(frame:GetFrameStrata())
-				button:SetFrameLevel(frame:GetFrameLevel() + 10)
 				button:ClearAllPoints()
 				button:SetPoint('RIGHT', line, 'LEFT', -GAP, 0)
 			end

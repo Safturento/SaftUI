@@ -167,7 +167,7 @@ test('a hidden line (Blizzard hides a line with no message, its old text kept) g
 	hover(10, 10)
 end)
 
-test('another frame under the mouse (the addon compartment) does not hide it; it sits just over its chat window', function()
+test('another frame under the mouse does not hide it; it draws at HIGH, over the chat backdrop', function()
 	local cover = CreateFrame('Frame', nil, UIParent)
 	local had = GetMouseFoci
 	GetMouseFoci = function() return { cover } end
@@ -175,8 +175,7 @@ test('another frame under the mouse (the addon compartment) does not hide it; it
 	w1:SetFrameLevel(5)
 	hover(200, 105)
 	check(button:IsShown(), 'shown')
-	eq(button:GetFrameStrata(), 'LOW', "the chat window's strata")
-	eq(button:GetFrameLevel(), 15, 'ten levels over it')
+	eq(button:GetFrameStrata(), 'HIGH', 'over the backdrop')
 	GetMouseFoci = had
 	hover(10, 10)
 end)
