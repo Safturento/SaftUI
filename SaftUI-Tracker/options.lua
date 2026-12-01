@@ -124,6 +124,7 @@ function TR.ColorsTab()
 	for i, part in ipairs(TR.COLOR_PARTS) do
 		local key = part.key
 		local follows = part.follows == 'bar' and "Blizzard's progress blue"
+			or part.follows == 'zone' and 'the Zones color once you pick one, else Global settings > Colors > Text > Text'
 			or ('Global settings > Colors > Text > %s'):format(part.follows == 'muted' and 'Muted' or 'Text')
 		args[key] = {
 			order = i,

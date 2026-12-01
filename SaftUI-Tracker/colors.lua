@@ -16,11 +16,12 @@ local TR = st:GetModule('Tracker')
 TR.BAR_COLOR = { r = 0.26, g = 0.42, b = 1 }
 
 -- The parts, in the tab's order: key, name, what it colors, and what it
--- follows while it has no color of its own (a Text color's key, or 'bar').
+-- follows while it has no color of its own (a Text color's key, 'bar', or
+-- 'zone': the Zones color the player picked, else Text > Normal).
 TR.COLOR_PARTS = {
 	{ key = 'header', name = 'Header', follows = 'normal',
 		desc = "The Objectives line at the top of the tracker." },
-	{ key = 'current_zone', name = 'Current zone', follows = 'normal',
+	{ key = 'current_zone', name = 'Current zone', follows = 'zone',
 		desc = "The header of the zone you're in." },
 	{ key = 'zone', name = 'Zones', follows = 'muted',
 		desc = 'The headers of the other zones.' },
@@ -45,6 +46,13 @@ end
 function TR.PartFallback(key)
 	local follows = PART[key].follows
 	if follows == 'bar' then return TR.BAR_COLOR.r, TR.BAR_COLOR.g, TR.BAR_COLOR.b end
+	-- The current zone takes a picked Zones color (the user's ask, 2026-12-01),
+	-- and otherwise stands out in Text > Normal as before.
+	if follows == 'zone' then
+		local zone = Saved('zone')
+		if zone then return zone.r, zone.g, zone.b end
+		follows = 'normal'
+	end
 	return st:Color('text', follows):GetRGB()
 end
 
