@@ -115,6 +115,25 @@ RW.both("the picker's Cancel, which sets the color it opened with, leaves a foll
 	eq(fill(TR), '0.10 0.20 0.30', 'the bar drawn in the new color')
 end)
 
+RW.both('the current zone takes a picked Zones color until it has its own; with none, Text > Normal', function(st, TR)
+	log(TR)
+	TR:Refresh()
+	local args = tab(TR).args
+	local here = RW.zone(TR, 'A')
+	eq(RW.color(here.title), RW.rgb(colors(st).text.normal), 'no Zones pick: Text > Normal')
+	args.zone.set(nil, 0.53, 0.03, 0.61)
+	eq(RW.color(here.title), '0.53 0.03 0.61', 'a Zones pick reaches the current zone at once')
+	eq(RW.color(RW.zone(TR, 'B').title), '0.53 0.03 0.61', 'and the other zones')
+	check(not args.current_zone.default.differs(), 'the current zone still shows no reset')
+	args.current_zone.set(nil, 0.9, 0.5, 0.1)
+	eq(RW.color(here.title), '0.90 0.50 0.10', 'its own pick wins')
+	args.current_zone.default.reset()
+	eq(RW.color(here.title), '0.53 0.03 0.61', 'reset: the Zones color again')
+	args.zone.default.reset()
+	eq(RW.color(here.title), RW.rgb(colors(st).text.normal), 'Zones reset: Text > Normal again')
+	eq(RW.color(RW.zone(TR, 'B').title), RW.rgb(colors(st).text.muted), 'the others Text > Muted')
+end)
+
 RW.both('Color by difficulty wins over a picked title color; off, the pick shows', function(st, TR)
 	stub.real_zone_text = 'A'
 	Q.set({ Q.header('A'), Q.quest(1, { title = 'Hard', difficulty = Enum.RelativeContentDifficulty.Difficult }) }, { 1 })
