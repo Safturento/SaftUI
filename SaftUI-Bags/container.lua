@@ -136,9 +136,10 @@ function INV:InitializeFooter(container)
 end
 
 -- A window's gold (container.footer.gold), at its footer's right end, with
--- the gold on the realm in a tooltip (INV:DisplayServerGold). The bag window
--- shows the character's gold in it (INV:UpdateGold), the warband bank and the
--- combined bank the warband bank's (containers/).
+-- the gold of every character on the account in a tooltip
+-- (INV:DisplayServerGold). The bag window shows the character's gold in it
+-- (INV:UpdateGold), the warband bank and the combined bank the warband bank's
+-- (containers/).
 function INV:CreateGoldString(container)
     local goldString = CreateFrame('frame', nil, container.footer)
     goldString:EnableMouse(true)
@@ -164,7 +165,85 @@ function INV:UpdateGold()
 	self:GetContainer('bag').footer.gold.text:SetText(st.StringFormat:GoldFormat(money))
 	self:UpdateWarbandMoney()
 	self:UpdateCombinedBankWarbandMoney()
-	st.config.realm.summary[st.my_name].gold = money
+	self:RecordGold(money)
+end
+
+-- The character's realm, read when it is asked (not at load, when WoW Forever
+-- can still say ''): the first of these that names one.
+-- A realm type Forever can give in its place names no realm.
+local NOT_A_REALM = { [''] = true, PvP = true, PvE = true, Normal = true, RP = true, RPPvP = true }
+local function Named(realm) return type(realm) == 'string' and not NOT_A_REALM[realm] end
+
+local function PlayerRealm()
+	local realm
+	if UnitFullName then realm = select(2, UnitFullName('player')) end
+	if not Named(realm) then realm = GetNormalizedRealmName and GetNormalizedRealmName() end
+	if not Named(realm) then realm = GetRealmName() end
+	return Named(realm) and realm or ''
+end
+
+--[[
+	The account's gold, one entry per character in global.gold.characters
+	(account wide), keyed by the character's GUID. The tooltip used to read
+	realm.summary, which is keyed by the realm name: WoW Forever gives
+	GetRealmName() as '' at load (and 'PvP' or 'PvE' at times), and every
+	character on the account can share a name, so other characters were never
+	in the current one's table. A character is in the list once it has logged
+	in (or its gold changed) with this build.
+]]
+function INV:RecordGold(money)
+	-- No GUID yet (not expected after login): wait for the next update rather
+	-- than save under a key the character would leave behind.
+	local key = UnitGUID and UnitGUID('player')
+	local name = UnitName('player')
+	if not key or not name then return end
+	local global = st.config.global
+	global.gold = global.gold or {}
+	global.gold.characters = global.gold.characters or {}
+	local entry = global.gold.characters[key] or {}
+	entry.name = name
+	entry.realm = PlayerRealm()
+	entry.class = select(2, UnitClass('player'))
+	entry.level = UnitLevel('player')
+	entry.gold = money
+	global.gold.characters[key] = entry
+end
+
+--[[
+	The tooltip's rows from global.gold.characters: { label, gold, class, key },
+	the most gold first. A name more than one character has is told apart by
+	its realm when their realms differ, else by its level.
+]]
+function INV.GoldRows(characters)
+	local rows, byName = {}, {}
+	for key, entry in pairs(characters or {}) do
+		if type(entry) == 'table' and entry.name then
+			rows[#rows + 1] = { key = key, name = entry.name, realm = entry.realm or '', level = entry.level, gold = entry.gold or 0, class = entry.class }
+			byName[entry.name] = byName[entry.name] or {}
+			table.insert(byName[entry.name], rows[#rows])
+		end
+	end
+	for _, same in pairs(byName) do
+		if #same > 1 then
+			local realms = {}
+			for _, row in ipairs(same) do
+				if Named(row.realm) then realms[row.realm] = (realms[row.realm] or 0) + 1 end
+			end
+			for _, row in ipairs(same) do
+				if Named(row.realm) and realms[row.realm] == 1 then
+					row.label = row.name .. ' - ' .. row.realm
+				elseif row.level then
+					row.label = row.name .. ' (' .. row.level .. ')'
+				end
+			end
+		end
+	end
+	for _, row in ipairs(rows) do row.label = row.label or row.name end
+	table.sort(rows, function(a, b)
+		if a.gold ~= b.gold then return a.gold > b.gold end
+		return a.label < b.label
+	end)
+	return rows
 end
 
 function INV:DisplayServerGold()
@@ -173,15 +252,15 @@ function INV:DisplayServerGold()
 	GameTooltip:SetPoint('TOPRIGHT', self.containers.bag, 'TOPLEFT', -10, 0)
 
 	GameTooltip:ClearLines()
-	-- List server wide gold
-	GameTooltip:AddLine('Gold on ' .. st.my_realm)
+	GameTooltip:AddLine('Account gold')
 	local totalGold = 0
-	for toonName, summary in pairs(st.config.realm.summary) do
-		local color = summary.class
-			and (st.config.profile.colors.class[summary.class] or (RAID_CLASS_COLORS and RAID_CLASS_COLORS[summary.class]))
+	local gold = st.config.global.gold
+	for _, row in ipairs(INV.GoldRows(gold and gold.characters)) do
+		local color = row.class
+			and (st.config.profile.colors.class[row.class] or (RAID_CLASS_COLORS and RAID_CLASS_COLORS[row.class]))
 			or { r = 1, g = 1, b = 1 }
-		GameTooltip:AddDoubleLine(toonName, summary.gold and st.StringFormat:GoldFormat(summary.gold) or "??", color.r, color.g, color.b)
-		totalGold = totalGold + (summary.gold or 0)
+		GameTooltip:AddDoubleLine(row.label, st.StringFormat:GoldFormat(row.gold), color.r, color.g, color.b)
+		totalGold = totalGold + row.gold
 	end
 
 

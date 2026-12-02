@@ -93,8 +93,7 @@ for _, view in ipairs(VIEWS) do
 		GameTooltip.AddDoubleLine = function(_, left, right) lines[left] = right end
 		-- The gold formatter is a library the world doesn't load: say the amount.
 		SaftUI.StringFormat = { GoldFormat = function(_, money) return 'gold ' .. money end }
-		SaftUI.config.realm = SaftUI.config.realm or {}
-		SaftUI.config.realm.summary = SaftUI.config.realm.summary or {}
+		SaftUI.config.global = SaftUI.config.global or {}
 		INV.HasWarbandBank = function() return false end
 		INV:DisplayServerGold()
 		eq(lines['Vendor profit'], 'gold 120', 'the same profit in every view')
